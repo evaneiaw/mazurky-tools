@@ -11,12 +11,12 @@ var MAZURKY_TOOLS = {
   lote: { dir: "lote", nome: "Lote Mazurky", version: "1.1.1" },
   simplefaca: { dir: "simplefaca", nome: "FACA ARD (→) VETOR", version: "1.0.1" },
   frenteverso: { dir: "frenteverso", nome: "Frente e Verso", version: "1.1.0" },
-  salvarpdf: { dir: "salvarpdf", nome: "Salvar PDF", version: "1.1.1" },
+  salvarpdf: { dir: "salvarpdf", nome: "Salvar PDF", version: "1.1.2" },
   cotas: { dir: "cotas", nome: "Cotas", version: "1.0.0" },
   resolucao: { dir: "resolucao", nome: "Diminuir Resolução", version: "1.0.0" },
   marcasdecorte: { dir: "marcasdecorte", nome: "Marcas de Corte", version: "1.0.0" },
   removerlinhas: { dir: "removerlinhas", nome: "Remover Linhas", version: "2.1.1" },
-  facaplotter: { dir: "facaplotter", nome: "Faca para Plotter", version: "1.0.0" },
+  facaplotter: { dir: "facaplotter", nome: "Faca para Plotter", version: "1.0.1" },
   tamanhoartboard: { dir: "tamanhoartboard", nome: "Igualar Tamanho Artboards", version: "1.0.0" },
   tracejarpicote: { dir: "tracejarpicote", nome: "Tracejar (Picote)", version: "1.0.0" },
   qrcode: { dir: "qrcode", nome: "QR Code Vetor", version: "1.0.0" },
@@ -69,7 +69,7 @@ function gridHTML() {
     '<header class="header">' +
     '<h1 class="title">Mazurky Tools</h1>' +
     '<button id="btnAbrirLog" class="log-btn" title="Abrir o log de erros">Log</button>' +
-    '<span class="badge">v0.11.6</span>' +
+    '<span class="badge">v0.11.8</span>' +
     "</header>" +
     '<main id="content" class="content">' +
     '<section class="card">' +

@@ -87,6 +87,29 @@ function getOptions(presetIndex, viewAfterSaving) {
     return options;
 }
 
+function sanitizarNomeArquivo(nome) {
+    var limpo = String(nome || "").replace(/[\\\/:*?"<>|]/g, "_");
+    limpo = limpo.replace(/^[\s\.]+/, "").replace(/[\s\.]+$/, "");
+    if (limpo === "") limpo = "sem_nome";
+    return limpo;
+}
+
+function pastaGravavel(destFolder) {
+    var nomeTeste = "__mazurky_teste_" + Math.floor(Math.random() * 1000000) + ".tmp";
+    var teste = new File(destFolder.fsName + "/" + nomeTeste);
+    var ok = false;
+    try {
+        ok = teste.open("w");
+        if (ok) teste.close();
+    } catch (e) {
+        ok = false;
+    }
+    if (ok) {
+        try { teste.remove(); } catch (e2) {}
+    }
+    return ok;
+}
+
 function getTargetFile(docName, ext, destFolder, paginaNumero, nomeArtboard, formatoNome) {
     var newName = "";
 
@@ -108,12 +131,23 @@ function getTargetFile(docName, ext, destFolder, paginaNumero, nomeArtboard, for
         }
     }
 
+    newName = sanitizarNomeArquivo(newName);
+
     var myFile = new File(destFolder.fsName + '/' + newName);
 
-    if (myFile.open("w")) {
-        myFile.close();
-    } else {
-        throw new Error('Acesso negado ao diretório');
+    if (myFile.exists) {
+        var podeAbrir = false;
+        try {
+            podeAbrir = myFile.open("a");
+        } catch (eAb) {
+            podeAbrir = false;
+        }
+        if (podeAbrir) myFile.close();
+        if (!podeAbrir) {
+            throw new Error('Arquivo de destino em uso ou somente-leitura: ' + myFile.fsName);
+        }
+    } else if (!pastaGravavel(destFolder)) {
+        throw new Error('Sem permissão de escrita na pasta: ' + destFolder.fsName);
     }
     return myFile;
 }
@@ -276,6 +310,9 @@ function executar(presetIndex, usarMesmaPasta, pastaEscolhida, viewAfterSaving, 
         var msg = sucessoTotal + " arquivo(s) PDF salvo(s) com sucesso!";
         if (erros.length > 0) {
             msg += "\n\nErros:\n" + erros.join("\n");
+        }
+        if (sucessoTotal === 0 && erros.length > 0) {
+            return "Erro: " + msg;
         }
         return msg;
     } catch (e) {

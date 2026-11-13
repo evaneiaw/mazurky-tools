@@ -355,9 +355,16 @@ function fpDocPorCaminho(caminho) {
     return null;
 }
 
+function fpSanitizarNome(nome) {
+    var limpo = String(nome || "").replace(/[\\\/:*?"<>|]/g, "_");
+    limpo = limpo.replace(/^[\s\.]+/, "").replace(/[\s\.]+$/, "");
+    if (limpo === "") limpo = "sem_nome";
+    return limpo;
+}
+
 function fpNomePdf(doc, abNome) {
     var base = doc.name.replace(/\.[^\.]+$/, "");
-    return base + " - " + String(abNome).replace(/\s+/g, "_") + " Plotter.pdf";
+    return fpSanitizarNome(base + " - " + String(abNome).replace(/\s+/g, "_") + " Plotter.pdf");
 }
 
 // Monta a lista de documentos conforme o modo escolhido no painel.
@@ -652,9 +659,9 @@ function fpPdfUnico(espelho, salvarAntes, reabrirOriginal, artboardIndex) {
     if (usouArtboardIdx) {
         var abNome = doc.artboards[0].name;
         if (!abNome || abNome === "") abNome = "pagina" + (artboardIndex + 1);
-        nomePdf = nomeBase + " - " + abNome.replace(/\s+/g, "_") + " Plotter.pdf";
+        nomePdf = fpSanitizarNome(nomeBase + " - " + abNome.replace(/\s+/g, "_") + " Plotter.pdf");
     } else {
-        nomePdf = nomeBase + " - Plotter.pdf";
+        nomePdf = fpSanitizarNome(nomeBase + " - Plotter.pdf");
     }
     var arquivoPdf = new File(pasta + "/" + nomePdf);
 
