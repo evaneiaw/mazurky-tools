@@ -1,8 +1,6 @@
 # Project-specific (per AGENTS.md)
 doc/
-.opencode/
 .debug
-AGENTS.md
 opencode.json
 
 # OS/IDE
