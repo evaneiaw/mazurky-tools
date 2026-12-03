@@ -16,6 +16,7 @@ var MAZURKY_TOOLS = {
     salvarpdf: "salvarpdf",
     cotas: "cotas",
     resolucao: "resolucao",
+    importarpdf: "importarpdf",
     marcasdecorte: "marcasdecorte",
     removerlinhas: "removerlinhas",
     facaplotter: "facaplotter",
@@ -193,6 +194,7 @@ function instalarWrappers() {
     listarCamadas = function () { return chamar("listarCamadas", arguments); };
     getMarcasPrefs = function () { return chamar("getMarcasPrefs", arguments); };
     getInfoPrefs = function () { return chamar("getInfoPrefs", arguments); };
+    importarPDF = function () { return chamar("importarPDF", arguments); };
     lerRaster = function () { return chamar("lerRaster", arguments); };
     diagnosticar = function () { return chamar("diagnosticar", arguments); };
     gerarQr = function () { return chamar("gerarQr", arguments); };

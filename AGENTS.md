@@ -118,7 +118,8 @@ preenche o template `modelo/Layout_Novo.ait`. É **100% JavaScript**:
 ### Lote — OF via pedido (janela única)
 
 A ferramenta **Lote** (`convertidos/lote/`) abre numa **janela única**: mostra a
-FT da Home, lista as **OF** da referência (período padrão hoje−3m → hoje+6m) e,
+FT da Home, lista as **OF** da referência (período padrão hoje−60m → hoje+12m e,
+se achar 0, **amplia sozinho** para `2000-01-01` → hoje+5 anos) e,
 ao clicar numa OF, preenche o campo "Número do lote" (formato `000.000`). O
 retângulo e o campo Data foram **removidos**; o selo é colado na **camada LOTE**
 na posição padrão (Ctrl+V), sem centralizar.
@@ -131,6 +132,14 @@ na posição padrão (Ctrl+V), sem centralizar.
   (o `cliente` vem do `GetRef` → `ref.CLIENTE`). Sem filtro → erro *"consulta
   muito grande"*. (`NF/Consultar` também traz `NUMEROOF` por item de NF, mas o
   pedido é a fonte direta e mais leve.)
+- **`dtIni`/`dtFim` filtram a `DATA` do pedido** (data de registro), **não** a
+  `ENTREGA` e não a data da NF — pedido com `DATA` fora da janela some, mesmo
+  com a entrega dentro dela (medido: janela 15–31/07/2026 não devolve o pedido
+  68401 de `DATA` 10/07 com `ENTREGA` 22/07; janela 25/05–30/06 não devolve o
+  67903 de `DATA` 19/05 com `ENTREGA` 01/06). Com o padrão antigo (−3m/+6m)
+  **13 de 16 FTs testadas não retornavam nenhuma OF** — era o "não encontrou os
+  números de OF" do Lote. Janela `2000-01-01` → hoje+5 anos respondeu em
+  0,2–1,1 s (até ~4 MB) em 21 clientes testados, sem erro de "consulta grande".
 - `js/ft.js`: `MazurkyFTAPI.historicoOF(ft, ini, fim)` (1 linha por OF = item de
   pedido; data do pedido, entrega, qtd, `emitida`) e `formatarOF()`; cache em
   memória por cliente+período.

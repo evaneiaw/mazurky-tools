@@ -14,6 +14,7 @@ var MAZURKY_TOOLS = {
   salvarpdf: { dir: "salvarpdf", nome: "Salvar PDF", version: "1.1.2" },
   cotas: { dir: "cotas", nome: "Cotas", version: "1.0.0" },
   resolucao: { dir: "resolucao", nome: "Diminuir Resolução", version: "1.0.0" },
+  importarpdf: { dir: "importarpdf", nome: "Importar PDF Multi-páginas", version: "1.0.0" },
   marcasdecorte: { dir: "marcasdecorte", nome: "Marcas de Corte", version: "1.0.0" },
   removerlinhas: { dir: "removerlinhas", nome: "Remover Linhas", version: "2.1.1" },
   facaplotter: { dir: "facaplotter", nome: "Faca para Plotter", version: "1.0.1" },

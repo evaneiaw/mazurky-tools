@@ -169,15 +169,17 @@
   }
 
   function consultarPedidos(cliente, ini, fim, forcar) {
-    var chave = cliente + "|" + ini + "|" + fim;
+    var chave = (cliente == null ? "todos" : cliente) + "|" + ini + "|" + fim;
     var agora = Date.now();
     if (!forcar && cachePed[chave] && (agora - cachePed[chave].ts) < CACHE_PED_TTL) {
       return Promise.resolve(cachePed[chave].ped);
     }
+    var body = { dtIni: ini, dtFim: fim };
+    if (cliente != null) body.cliente = Number(cliente);
     return fetch(url("/server/Pedido/Consultar"), {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, headers()),
-      body: JSON.stringify({ cliente: Number(cliente), dtIni: ini, dtFim: fim }),
+      body: JSON.stringify(body),
       cache: "no-store"
     }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -212,57 +214,163 @@
     return l + " x " + c + " x " + a;
   }
 
-  function historicoOF(ft, ini, fim, forcarCache) {
+  // Um item de pedido vira uma linha de OF.
+  function itemParaOF(ped, it, ft, rf, clienteFT) {
+    return {
+      of: it.ITEM,
+      ofFormatada: formatarOF(it.ITEM),
+      data: ped.DATA,
+      entrega: it.ENTREGA,
+      quantidade: Number(it.QUANTIDADE) || 0,
+      pedido: ped.PEDIDO,
+      itemRef: it.ITEMREF,
+      largCX: it.LARG_CX,
+      compCX: it.COMP_CX,
+      altCX: it.ALT_CX,
+      medidasCliente: medidasClienteItem(it),
+      emitida: String(it.OF_EMITIDA || "N").toUpperCase() === "S",
+      referencia: it.REFERENCIA || rf.REFERENCIA || "",
+      cliente: ped.CLIENTE != null ? ped.CLIENTE : clienteFT,
+      nome: ped.NOMECLIENTE || ""
+    };
+  }
+
+  function itensDoPedido(ped, ft, rf, clienteFT) {
+    var out = [];
+    if (!ped) return out;
+    if (String(ped.CANCELADO || "N").toUpperCase() === "S") return out;
+    var lista = ped.Item || ped.Itens || [];
+    for (var m = 0; m < lista.length; m++) {
+      var it = lista[m];
+      if (it == null || String(it.CODIGOREF) !== ft) continue;
+      if (String(it.CANCELADO || "N").toUpperCase() === "S") continue;
+      out.push(itemParaOF(ped, it, ft, rf, clienteFT));
+    }
+    return out;
+  }
+
+  function ordenarOFs(ofs) {
+    ofs.sort(function (a, b) {
+      var d = String(b.data || "").localeCompare(String(a.data || ""));
+      if (d !== 0) return d;
+      return String(b.of || "").localeCompare(String(a.of || ""));
+    });
+    return ofs;
+  }
+
+  // Blocos de 1 ano, do MAIS RECENTE para o mais antigo. O Pedido/Consultar so
+  // aceita ~1 ano por chamada ("A consulta esta muito grande" acima disso) e o
+  // filtro e pela DATA do pedido, que nunca e futura -> corta em hoje.
+  function blocosAnuais(ini, fim, maxBlocos) {
+    var out = [];
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    var iso = function (d) {
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    };
+    var hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    var iniD = new Date(ini + "T00:00:00");
+    var fimD = new Date(fim + "T00:00:00");
+    if (isNaN(iniD.getTime()) || isNaN(fimD.getTime())) return out;
+    if (fimD > hoje) fimD = hoje;
+    if (fimD < iniD) return out;
+    var fimBloco = new Date(fimD.getTime());
+    while (fimBloco >= iniD && out.length < maxBlocos) {
+      var iniBloco = new Date(fimBloco.getFullYear(), 0, 1);
+      if (iniBloco < iniD) iniBloco = iniD;
+      out.push([iso(iniBloco), iso(fimBloco)]);
+      fimBloco = new Date(fimBloco.getFullYear() - 1, 11, 31);
+    }
+    return out;
+  }
+
+  function emParalelo(itens, conc, fn) {
+    var i = 0;
+    var res = new Array(itens.length);
+    function worker() {
+      if (i >= itens.length) return Promise.resolve();
+      var idx = i++;
+      return Promise.resolve()
+        .then(function () { return fn(itens[idx], idx); })
+        .then(function (r) { res[idx] = r; return worker(); });
+    }
+    var workers = [];
+    for (var w = 0; w < conc; w++) workers.push(worker());
+    return Promise.all(workers).then(function () { return res; });
+  }
+
+  // Historico de OF de uma FT.
+  //   fase 1: Pedido/Consultar COM o cliente da FT (rapido, cobre o dono).
+  //   fase 2: Pedido/Consultar SEM cliente, fatiado por ano, para achar
+  //           pedidos de OUTROS clientes com a mesma referencia (ex.: FT
+  //           200523, pedidos 66924/69570 do cliente 45044) - sem isso 2 das
+  //           5 OFs nunca apareciam. Cada bloco custa ~5 s e ~25 MB.
+  // onParcial(res, fase) recebe o resultado parcial a cada etapa.
+  function historicoOF(ft, ini, fim, forcarCache, onParcial, maxBlocos) {
     ft = String(ft == null ? "" : ft).replace(/\D/g, "");
     if (!ft) return Promise.reject(new Error("Informe a FT na tela inicial."));
+    if (!maxBlocos) maxBlocos = 6;
     return getRef(ft).then(function (ref) {
       var rf = (ref.ref && ref.ref[0]) || {};
       var cliente = rf.CLIENTE;
       if (cliente == null) throw new Error("FT sem cliente no cadastro.");
-      return consultarPedidos(cliente, ini, fim, forcarCache).then(function (pedidos) {
-        var ofs = [];
-        var p, m, ped, lista, it;
-        for (p = 0; p < pedidos.length; p++) {
-          ped = pedidos[p];
-          if (!ped) continue;
-          if (String(ped.CANCELADO || "N").toUpperCase() === "S") continue;
-          lista = ped.Item || ped.Itens || [];
-          for (m = 0; m < lista.length; m++) {
-            it = lista[m];
-            if (it == null || String(it.CODIGOREF) !== ft) continue;
-            if (String(it.CANCELADO || "N").toUpperCase() === "S") continue;
-            ofs.push({
-              of: it.ITEM,
-              ofFormatada: formatarOF(it.ITEM),
-              data: ped.DATA,
-              entrega: it.ENTREGA,
-              quantidade: Number(it.QUANTIDADE) || 0,
-              pedido: ped.PEDIDO,
-              itemRef: it.ITEMREF,
-              largCX: it.LARG_CX,
-              compCX: it.COMP_CX,
-              altCX: it.ALT_CX,
-              medidasCliente: medidasClienteItem(it),
-              emitida: String(it.OF_EMITIDA || "N").toUpperCase() === "S",
-              referencia: it.REFERENCIA || rf.REFERENCIA || "",
-              cliente: cliente,
-              nome: ped.NOMECLIENTE || ""
-            });
-          }
-        }
-        ofs.sort(function (a, b) {
-          var d = String(b.data || "").localeCompare(String(a.data || ""));
-          if (d !== 0) return d;
-          return String(b.of || "").localeCompare(String(a.of || ""));
-        });
+
+      function resultado(ofs, cobertura) {
         return {
           ft: Number(ft),
           referencia: rf.REFERENCIA || "",
           cliente: cliente,
           periodo: { ini: ini, fim: fim },
-          ofs: ofs,
+          ofs: ordenarOFs(ofs),
+          cobertura: cobertura || "",
           totalRegistros: ofs.length
         };
+      }
+
+      return consultarPedidos(cliente, ini, fim, forcarCache).then(function (pedidos) {
+        var porOf = {};
+        pedidos.forEach(function (ped) {
+          itensDoPedido(ped, ft, rf, cliente).forEach(function (o) {
+            porOf[String(o.of)] = o;
+          });
+        });
+        var base = resultado(Object.keys(porOf).map(function (k) { return porOf[k]; }));
+        if (onParcial) onParcial(base, 1, 1);
+
+        var blocos = blocosAnuais(ini, fim, maxBlocos);
+        if (!blocos.length) return base;
+
+        var feitos = 0;
+        function parcial() {
+          if (!onParcial) return;
+          onParcial(
+            resultado(Object.keys(porOf).map(function (k) { return porOf[k]; })),
+            1 + feitos,
+            1 + blocos.length
+          );
+        }
+        return emParalelo(blocos, 4, function (b) {
+          return consultarPedidos(null, b[0], b[1], forcarCache)
+            .then(function (lista) {
+              (lista || []).forEach(function (ped) {
+                itensDoPedido(ped, ft, rf, cliente).forEach(function (o) {
+                  porOf[String(o.of)] = o;
+                });
+              });
+              feitos++;
+              parcial();
+            })
+            .catch(function () {});
+        }).then(function () {
+          var cobertura = blocos.length
+            ? blocos[blocos.length - 1][0] + " a " + blocos[0][1] +
+              " (todos os clientes, " + blocos.length + " bloco(s))"
+            : "";
+          return resultado(
+            Object.keys(porOf).map(function (k) { return porOf[k]; }),
+            cobertura
+          );
+        });
       });
     });
   }

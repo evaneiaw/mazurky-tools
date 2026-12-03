@@ -17,6 +17,9 @@ const splashBtn = document.getElementById("splashBtn");
 let csInterface = null;
 let extRoot = "";
 let ofSelecionada = null;
+let periodoManual = false;
+
+const HIST_INI = "2000-01-01";
 
 function setStatus(message, type) {
   if (type === "err") {
@@ -98,6 +101,10 @@ function renderVazio(msg) {
   listaOF.appendChild(p);
 }
 
+function histFim() {
+  return toISO(addMonths(new Date(), 60));
+}
+
 function selecionarOF(o, row) {
   ofSelecionada = o;
   listaOF.querySelectorAll(".of-row.sel").forEach((el) => el.classList.remove("sel"));
@@ -110,7 +117,7 @@ function selecionarOF(o, row) {
 function renderLista(ofs) {
   listaOF.innerHTML = "";
   if (!ofs || !ofs.length) {
-    renderVazio("Nenhuma OF (pedido) no período para esta referência.");
+    renderVazio("Nenhuma OF (pedido) da FT no período informado.");
     return;
   }
 
@@ -183,8 +190,8 @@ function buscarOFs(forcar) {
     setStatus("FT não informada na Home.", "err");
     return;
   }
-  const ini = dataIni.value;
-  const fim = dataFim.value;
+  let ini = dataIni.value;
+  let fim = dataFim.value;
   if (!ini || !fim) {
     setStatus("Período inválido.", "err");
     return;
@@ -200,15 +207,43 @@ function buscarOFs(forcar) {
 
   btnBuscar.disabled = true;
   renderVazio("Buscando OFs de " + isoToBR(ini) + " a " + isoToBR(fim) + "...");
-  setStatus("Consultando NF do período...");
+  setStatus("Consultando pedidos do período...");
 
-  window.MazurkyFTAPI.historicoOF(ft, ini, fim, !!forcar)
-    .then((res) => {
-      refInfo.textContent = res.referencia || "";
-      renderLista(res.ofs || []);
-      const n = res.ofs ? res.ofs.length : 0;
-      setStatus(n + " OF(s) encontrada(s).", "ok");
-    })
+  const ampliar = () =>
+    window.MazurkyFTAPI.historicoOF(ft, ini, fim, !!forcar).then((res) => {
+      const ofs = (res && res.ofs) || [];
+      if (!ofs.length && !periodoManual && ini > HIST_INI) {
+        const a = HIST_INI;
+        const b = histFim();
+        setStatus("Nada neste período — ampliando para o histórico completo...");
+        renderVazio("Ampliando o período para " + isoToBR(a) + " a " + isoToBR(b) + "...");
+        ini = a;
+        fim = b;
+        dataIni.value = a;
+        dataFim.value = b;
+        return ampliar();
+      }
+      refInfo.textContent = (res && res.referencia) || "";
+      if (ofs.length) {
+        renderLista(ofs);
+        setStatus(ofs.length + " OF(s) encontrada(s).", "ok");
+      } else if (ini > HIST_INI) {
+        renderVazio(
+          "Nenhuma OF no período de " + isoToBR(ini) + " a " + isoToBR(fim) +
+          ". O filtro é pela DATA DO PEDIDO — amplie a data inicial e clique em ↻."
+        );
+        setStatus("Nenhuma OF no período informado.", null);
+      } else {
+        renderVazio(
+          "Nenhum pedido da FT " + ft + " no histórico (de " + isoToBR(HIST_INI) +
+          " até hoje). Confira a FT informada na Home."
+        );
+        setStatus("Nenhuma OF encontrada para a FT " + ft + ".", "err");
+      }
+      return null;
+    });
+
+  ampliar()
     .catch((e) => {
       renderVazio("Falha ao buscar OFs.");
       setStatus("Erro: " + (e && e.message ? e.message : e), "err");
@@ -259,8 +294,14 @@ function init() {
   });
 
   const hoje = new Date();
-  dataIni.value = toISO(addMonths(hoje, -3));
-  dataFim.value = toISO(addMonths(hoje, 6));
+  dataIni.value = toISO(addMonths(hoje, -60));
+  dataFim.value = toISO(addMonths(hoje, 12));
+
+  const marcarManual = () => {
+    periodoManual = true;
+  };
+  dataIni.addEventListener("change", marcarManual);
+  dataFim.addEventListener("change", marcarManual);
 
   inputLote.addEventListener("input", () => {
     limparSelecao();

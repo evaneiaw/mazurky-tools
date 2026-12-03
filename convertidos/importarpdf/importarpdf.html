@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Importar PDF Multi-páginas - Mazurky</title>
+  <link rel="stylesheet" href="css/importarpdf.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <h1 class="title">Importar PDF Multi-páginas</h1>
+      <button id="btnFechar" class="btn-close" title="Fechar">×</button>
+    </header>
+
+    <main class="content">
+      <div class="drop-zone" id="dropZone">
+        <span id="dropText">Clique ou arraste um arquivo PDF ou AI aqui</span>
+        <input id="pdfFileInput" type="file" accept=".pdf,.ai" style="display:none" />
+      </div>
+
+      <div class="fieldset">
+        <label class="fieldset-label" for="cropMethod">Crop To (caixa de corte)</label>
+        <select id="cropMethod" class="select">
+          <option value="PDFBOUNDINGBOX" selected>Bounding Box</option>
+          <option value="PDFARTBOX">Art</option>
+          <option value="PDFCROPBOX">Crop</option>
+          <option value="PDFTRIMBOX">Trim</option>
+          <option value="PDFBLEEDBOX">Bleed</option>
+          <option value="PDFMEDIABOX">Media</option>
+        </select>
+      </div>
+
+      <div class="fieldset">
+        <label class="fieldset-label">Páginas a importar</label>
+        <div class="preview-actions">
+          <button id="btnSelTodas" class="button">Selecionar todas</button>
+          <button id="btnSelNenhuma" class="button">Nenhuma</button>
+        </div>
+        <div class="preview-grid" id="previewGrid"></div>
+        <div class="info-text" id="infoPages">Nenhum PDF carregado.</div>
+      </div>
+
+      <div class="fieldset">
+        <label class="fieldset-label" for="pagesManual">Ou digite os números manualmente (ex: 1-5, 8, 10-12)</label>
+        <input id="pagesManual" class="input pages-input" type="text" placeholder="1-10" />
+      </div>
+
+      <div class="fieldset">
+        <label class="check"><input id="cbLinked" type="checkbox" checked /> Linkado (manter referência ao PDF)</label>
+        <label class="check"><input id="cbCenter" type="checkbox" checked /> Centralizar na artboard ativa</label>
+      </div>
+    </main>
+
+    <footer id="status" class="status">
+      <span id="statusText">Pronto.</span>
+    </footer>
+
+    <div class="actions">
+      <button id="btnPlaceNativo" class="button primary">Place (File &gt; Place)</button>
+      <button id="btnCalibrar" class="button">Calibrar clique</button>
+    </div>
+  </div>
+
+  <script src="../../js/CSInterface.js"></script>
+  <script src="js/importarpdf.js"></script>
+</body>
+</html>

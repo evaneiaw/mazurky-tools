@@ -575,7 +575,7 @@ function buscarVincosFT(ft) {
   }
   const hoje = Date.now();
   const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const ini = iso(hoje - 730 * 86400000);
+  const ini = "2000-01-01";
   const fim = iso(hoje + 180 * 86400000);
   window.MazurkyFTAPI.historicoOF(ft, ini, fim)
     .then((h) => {

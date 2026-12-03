@@ -42,3 +42,13 @@ cep_cache/
 /selecao.txt
 /selecao_detail.txt
 /testes_artes.txt
+
+# Temp e caches de OS
+%TEMP%/
+%USERPROFILE%/
+
+# Node / ExtendScript temporários
+**/__pycache__/
+*.pyc
+
+
